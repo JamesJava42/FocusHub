@@ -33,12 +33,20 @@ export default function QuickAdd() {
 
   // Parse natural language as user types
   useEffect(() => {
-    if (text.length > 3) {
-      const result = chrono.parseDate(text, new Date(), { forwardDate: true })
-      if (result) {
-        setParsedDate(result)
-        setShowParsed(true)
-      } else {
+    if (text.length > 2) {
+      try {
+        // Try multiple parsing approaches for better accuracy
+        const results = chrono.parse(text, new Date(), { forwardDate: true })
+
+        if (results && results.length > 0) {
+          const result = results[0].start.date()
+          setParsedDate(result)
+          setShowParsed(true)
+        } else {
+          setShowParsed(false)
+        }
+      } catch (error) {
+        console.log('Date parsing error:', error)
         setShowParsed(false)
       }
     } else {
@@ -50,10 +58,30 @@ export default function QuickAdd() {
     e.preventDefault()
     if (!text.trim()) return
 
-    const finalDate = parsedDate || new Date(Date.now() + 3600000) // Default 1 hour
+    // Use parsed date if available, otherwise default to 1 hour from now
+    const finalDate = parsedDate || new Date(Date.now() + 3600000)
 
+    // Extract just the task title, removing the date part
+    let taskTitle = text
+    try {
+      const results = chrono.parse(text, new Date(), { forwardDate: true })
+      if (results && results.length > 0) {
+        // Remove the matched date text from the input
+        const dateText = results[0].text
+        taskTitle = text.replace(dateText, '').trim()
+        // If we removed everything, use the whole input
+        if (!taskTitle) {
+          taskTitle = text
+        }
+      }
+    } catch (error) {
+      // If parsing fails, just use the whole text
+      taskTitle = text
+    }
+
+    // Add the reminder
     addReminder({
-      text: text.replace(chrono.parse(text)[0]?.text || '', '').trim() || text,
+      text: taskTitle,
       date: finalDate.toISOString(),
       priority,
       alarm,
@@ -61,7 +89,7 @@ export default function QuickAdd() {
       category
     })
 
-    // Reset
+    // Reset form
     setText('')
     setParsedDate(null)
     setPriority('medium')
@@ -157,16 +185,26 @@ export default function QuickAdd() {
                         <Clock className="w-4 h-4 text-emerald-400" />
                       </div>
                       <div className="flex-1">
-                        <p className="text-sm text-white/80">
-                          Detected: <span className="text-emerald-400 font-medium">{parsedDate.toLocaleString('en-US', { 
-                            weekday: 'short', 
-                            month: 'short', 
+                        <p className="text-xs text-white/60 mb-1">Detected date & time:</p>
+                        <p className="text-sm text-white/90 font-medium">
+                          {parsedDate.toLocaleString('en-US', {
+                            weekday: 'long',
+                            month: 'short',
                             day: 'numeric',
+                            year: parsedDate.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined,
                             hour: 'numeric',
-                            minute: '2-digit'
-                          })}</span>
+                            minute: '2-digit',
+                            meridiem: 'short'
+                          })}
                         </p>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => setExpanded(true)}
+                        className="text-xs text-white/50 hover:text-white/70 transition-colors"
+                      >
+                        Edit
+                      </button>
                     </div>
                   </motion.div>
                 )}
@@ -179,11 +217,16 @@ export default function QuickAdd() {
                     key={i}
                     type="button"
                     onClick={() => {
-                      const result = chrono.parseDate(preset.label, new Date(), { forwardDate: true })
-                      if (result) {
-                        setParsedDate(result)
-                        setShowParsed(true)
-                        setText(prev => prev + (prev ? ' ' : '') + preset.label)
+                      try {
+                        const results = chrono.parse(preset.label, new Date(), { forwardDate: true })
+                        if (results && results.length > 0) {
+                          const parsedDate = results[0].start.date()
+                          setParsedDate(parsedDate)
+                          setShowParsed(true)
+                          setText(preset.label)
+                        }
+                      } catch (error) {
+                        console.log('Preset parsing error:', error)
                       }
                     }}
                     className="flex-shrink-0 glass-card rounded-xl px-3 py-2 text-sm text-white/70 hover:text-white hover:bg-white/10 transition-all flex items-center gap-2"
