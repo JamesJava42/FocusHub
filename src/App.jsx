@@ -23,6 +23,8 @@ export default function App() {
   const [isLargeScreen, setIsLargeScreen] = useState(typeof window !== 'undefined' && window.innerWidth >= 1024)
   const { setQuickAddOpen, reminders, setSearchQuery, searchQuery } = useStore()
 
+  const upcomingCount = reminders.filter(r => !r.completed).length
+
   // Handle screen resize
   useEffect(() => {
     const handleResize = () => {
